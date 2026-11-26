@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Class mapping formatter</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#E9EEEB; --panel:#FFFFFF; --ink:#1C2724; --muted:#5B6B66; --line:#CBD6D1;
+  --accent:#1F6F5C; --accent-ink:#FFFFFF; --accent-soft:#D6EAE3; --warn:#9A5B00; --warn-soft:#FBEBD0;
+  --code-bg:#F4F7F5;
+  color-scheme: light;
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#121917; --panel:#1A2320; --ink:#E2EBE7; --muted:#93A59F; --line:#2E3B37;
+    --accent:#5FBFA2; --accent-ink:#0E1A16; --accent-soft:#1F3A32; --warn:#F0B35A; --warn-soft:#3A2C14;
+    --code-bg:#151D1B; color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121917; --panel:#1A2320; --ink:#E2EBE7; --muted:#93A59F; --line:#2E3B37;
+  --accent:#5FBFA2; --accent-ink:#0E1A16; --accent-soft:#1F3A32; --warn:#F0B35A; --warn-soft:#3A2C14;
+  --code-bg:#151D1B; color-scheme:dark;
+}
+*,*::before,*::after{box-sizing:inherit}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font-family:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;font-size:15px;line-height:1.5}
+.mono,textarea,pre,select,.opt input[type=text],.opt input[type=number],code{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.wrap{max-width:1240px;margin:0 auto;padding:28px 20px 40px}
+header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:20px}
+h1{font-size:1.6rem;font-weight:600;margin:0 0 4px;letter-spacing:-.01em}
+header p{margin:0;color:var(--muted);max-width:68ch}
+.grid{display:grid;gap:18px;grid-template-columns:1fr 1fr}
+.grid .out-pane{grid-column:1 / -1}
+body.list .grid .out-pane{grid-column:auto}
+body.list #classes-pane{display:none}
+@media (max-width:860px){.grid{grid-template-columns:1fr}.grid .out-pane{grid-column:auto}}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:10px;display:flex;flex-direction:column;min-width:0}
+.pane-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.pane-head h2{font-size:1rem;font-weight:600;margin:0}
+textarea{font-size:13.5px;line-height:1.6;flex:1;min-height:440px;width:100%;resize:vertical;border:0;padding:14px;background:var(--code-bg);color:var(--ink);border-radius:0 0 10px 10px;outline:none;tab-size:16}
+textarea:focus-visible{box-shadow:inset 0 0 0 2px var(--accent)}
+.out{font-size:13.5px;line-height:1.6;flex:1;min-height:200px;max-height:60vh;overflow:auto;margin:0;padding:14px;background:var(--code-bg);white-space:pre}
+body.list .out{min-height:440px;max-height:70vh}
+.out .v{color:var(--accent)} .out .p{color:var(--muted)}
+.out .flag{background:var(--warn-soft)}
+.options{display:flex;flex-wrap:wrap;gap:12px 18px;padding:12px 14px;border-bottom:1px solid var(--line);align-items:center}
+.opt{display:flex;align-items:center;gap:6px;font-size:.9rem}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:7px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:transparent;color:var(--ink);padding:5px 11px;font:inherit;font-size:.85rem;cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+.seg.big button{padding:8px 16px;font-size:.92rem;font-weight:500}
+.opt input[type=text],.opt input[type=number]{font-size:13px;width:110px;padding:4px 7px;border:1px solid var(--line);border-radius:6px;background:var(--code-bg);color:var(--ink)}
+.opt input[type=number]{width:90px}
+input[type=checkbox]{accent-color:var(--accent);width:16px;height:16px}
+.opt.disabled{opacity:.45}
+button.btn{font:inherit;font-size:.88rem;font-weight:500;border-radius:7px;padding:6px 14px;cursor:pointer;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+button.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+button.btn:disabled{opacity:.45;cursor:default}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.status{display:flex;flex-wrap:wrap;gap:8px;padding:10px 14px;border-top:1px solid var(--line);font-size:.85rem;color:var(--muted)}
+.tag{padding:2px 9px;border-radius:999px;background:var(--accent-soft);color:var(--ink)}
+.tag.warn{background:var(--warn-soft);color:var(--warn)}
+
+/* classes table */
+.min-bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;padding:12px 14px;border-bottom:1px solid var(--line)}
+.min-bar label{display:flex;align-items:center;gap:8px;font-weight:500}
+.min-bar input{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:15px;width:100px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--code-bg);color:var(--ink)}
+.table-wrap{flex:1;overflow:auto;max-height:540px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th{position:sticky;top:0;background:var(--panel);text-align:left;font-weight:600;padding:8px 14px;border-bottom:1px solid var(--line);z-index:1}
+td{padding:5px 14px;border-bottom:1px solid var(--line);vertical-align:middle}
+td.cls{font-family:"IBM Plex Mono",ui-monospace,monospace;word-break:break-all}
+th.num,td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+td.self{color:var(--muted)}
+tr.divider td{background:var(--accent-soft);font-weight:500;padding:8px 14px}
+tr.need td{background:var(--warn-soft)}
+.combo{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12.5px;width:100%;min-width:180px;padding:5px 8px;border:1px solid var(--line);border-radius:6px;background:var(--panel);color:var(--ink)}
+.combo:focus{outline:2px solid var(--accent);outline-offset:1px}
+tr.need .combo{border-color:var(--warn)}
+.pop{position:fixed;z-index:50;display:none;max-height:260px;overflow:auto;padding:4px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 10px 28px rgba(0,0,0,.2);font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:12.5px}
+.pop div{padding:5px 8px;border-radius:5px;cursor:pointer}
+.pop div.active{background:var(--accent);color:var(--accent-ink)}
+.pop mark{background:transparent;color:inherit;font-weight:600;text-decoration:underline;text-underline-offset:2px}
+.pop div.none{color:var(--muted);cursor:default}
+.empty{padding:30px 14px;color:var(--muted)}
+.grid .dist-pane{grid-column:1 / -1}
+body.list #dist-pane{display:none}
+.dist-wrap{overflow:auto;max-height:560px}
+td.rank{color:var(--muted);width:3em;font-variant-numeric:tabular-nums}
+.incl,.unm{font-family:"IBM Plex Sans",system-ui,sans-serif;font-size:.85em;margin-left:8px;word-break:normal}
+.incl{color:var(--muted)} .unm{color:var(--warn)}
+tfoot td{position:sticky;bottom:0;background:var(--panel);font-weight:600;border-top:1px solid var(--line)}
+.dist-note{font-weight:400;color:var(--muted);font-size:.85rem;margin-left:8px}
+
+.help{margin-top:22px;color:var(--muted);font-size:.88rem;max-width:84ch}
+.help code{font-size:.85em;background:var(--panel);border:1px solid var(--line);padding:1px 5px;border-radius:4px;color:var(--ink)}
+.help ul{padding-left:18px;margin:6px 0}
+body.voc .help-list, body.list .help-voc{display:none}
+</style>
+</head>
+<body class="voc">
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Class mapping formatter</h1>
+      <p id="lede">Paste a VOC distribution, set the minimum count, and choose a target for each class below it.</p>
+    </div>
+    <div class="seg big" role="group" aria-label="Mode">
+      <button data-mode="voc" aria-pressed="true">From VOC counts</button>
+      <button data-mode="list" aria-pressed="false">From a list</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="pane">
+      <div class="pane-head">
+        <h2>Input</h2>
+        <div class="btns">
+          <button class="btn" id="example">Load example</button>
+          <button class="btn" id="clear">Clear</button>
+        </div>
+      </div>
+      <textarea id="input" spellcheck="false"></textarea>
+    </section>
+
+    <section class="pane" id="classes-pane">
+      <div class="min-bar">
+        <label for="min">Min VOC count <input type="number" id="min" min="0" step="1" value="10"></label>
+        <div class="btns">
+          <button class="btn" id="suggest" title="Fill empty targets with the kept class whose name shares the longest prefix">Suggest by name</button>
+          <button class="btn" id="fill-unknown">Fill rest with UNKNOWN</button>
+          <button class="btn" id="reset-map">Reset choices</button>
+        </div>
+      </div>
+      <div class="table-wrap" id="table-wrap"></div>
+    </section>
+
+    <section class="pane out-pane">
+      <div class="pane-head">
+        <h2>Output</h2>
+        <button class="btn primary" id="copy">Copy</button>
+      </div>
+      <div class="options">
+        <div class="seg" role="group" aria-label="Format">
+          <button data-fmt="python" aria-pressed="true">Python</button>
+          <button data-fmt="json" aria-pressed="false">JSON</button>
+          <button data-fmt="lines" aria-pressed="false">Lines only</button>
+        </div>
+        <label class="opt" id="o-var">Name <input type="text" id="varname" placeholder="mapping"></label>
+        <label class="opt" id="o-trail"><input type="checkbox" id="trailing"> Comma after last</label>
+        <label class="opt" id="o-quote"><input type="checkbox" id="single"> Single quotes</label>
+        <label class="opt"><input type="checkbox" id="tight"> <span><code>":"</code> without spaces</span></label>
+        <label class="opt" id="o-dedupe"><input type="checkbox" id="dedupe" checked> Remove duplicates</label>
+        <div class="opt">Sort
+          <div class="seg" role="group" aria-label="Sort">
+            <button data-sort="none" aria-pressed="true">As pasted</button>
+            <button data-sort="key" aria-pressed="false">Key</button>
+            <button data-sort="value" aria-pressed="false">Value</button>
+          </div>
+        </div>
+      </div>
+      <pre class="out" id="output" tabindex="0" aria-live="polite"></pre>
+      <div class="status" id="status"></div>
+    </section>
+
+    <section class="pane dist-pane" id="dist-pane">
+      <div class="pane-head">
+        <h2>Distribution<span class="dist-note" id="dist-note"></span></h2>
+        <div class="btns">
+          <div class="seg" role="group" aria-label="Distribution view">
+            <button data-dist="after" aria-pressed="true">After mapping</button>
+            <button data-dist="before" aria-pressed="false">As pasted</button>
+          </div>
+          <button class="btn primary" id="copy-dist" title="Copies as tab-separated text, ready to paste into Excel or Google Sheets">Copy table</button>
+        </div>
+      </div>
+      <div class="dist-wrap" id="dist-wrap"></div>
+    </section>
+  </div>
+
+  <div class="help">
+    <div class="help-voc">
+      <p>How the VOC table is read:</p>
+      <ul>
+        <li>Each row that starts with a class name followed by a count is used; title, conveyor, filter and header lines are skipped. Counts like <code>1,793,406</code> are fine.</li>
+        <li>A line such as <code>min voc count=10</code> sets the minimum automatically. You can change it anytime.</li>
+        <li>Classes at or above the minimum map to themselves. Classes below it get a search box: type part of a name (like <code>PP5</code>) and pick from the matching kept classes. Use the arrow keys and Enter to choose and jump to the next row.</li>
+        <li>If a third column already names a kept class (like <code>HDPE_COLOR</code>), it’s used as the starting choice. <code>FALSE</code> is ignored.</li>
+        <li>Classes without a target show as <code>""</code> in the output and are highlighted until you pick one.</li>
+      </ul>
+    </div>
+    <div class="help-list">
+      <p>How each line is read:</p>
+      <ul>
+        <li>One name, like <code>PAPER</code>, maps to itself.</li>
+        <li>Several columns, like <code>PA&nbsp;&nbsp;9&nbsp;&nbsp;UNKNOWN</code>, map the first column to the last; number columns are ignored.</li>
+        <li>Lines already formatted as <code>"A" : "B",</code> are read back in, so you can reformat or merge old output.</li>
+        <li>When the same key appears twice with different values, the last one wins and the line is highlighted.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  const $ = id => document.getElementById(id);
+  const input = $('input'), output = $('output'), status = $('status'), minEl = $('min');
+
+  const S = { mode:'voc', fmt:'python', sort:'none', manual:{}, inputs:{voc:'', list:''}, lastDetectedMin:null, dist:'after' };
+
+  const EXAMPLES = {
+    voc: `VOC Distribution
+
+Conveyor\tC133_L, C133_R
+Filter\tfilter_query_C133_L_C133_R.txt
+
+Class\tVOC Count
+\t\tmin voc count=10
+PAPER\t1,793,406\tFALSE
+CARDBOARD_BROWN\t335,620\tFALSE
+N7_PLASTIC\t70,547\tFALSE
+PETE\t10,677\tFALSE
+PP5_CONTAINER\t1,010\tFALSE
+HDPE_COLOR\t52\tFALSE
+PETE_COLOR\t62\tFALSE
+UNKNOWN\t161\tFALSE
+HDPE_BABY_BOTTLE_COLOR\t7\tHDPE_COLOR
+GLOVE\t4\tUNKNOWN
+PP5_BOTTLE\t3\tPP5_CONTAINER
+PETE_LIGHT_COLOR\t2\tPETE_COLOR
+COPPER_MOTOR\t1\tUNKNOWN`,
+    list: `PAPER
+N7_PLASTIC
+CARDBOARD_BROWN
+PA\t9\tUNKNOWN
+GLOVE\t7\tUNKNOWN
+HDPE_NATURAL\t5\tHDPE_BABY_BOTTLE_NATURAL
+SCRAPS_AL\t1\tALCAN`
+  };
+  const PLACEHOLDER = {
+    voc: 'Paste the VOC distribution here, for example:\n\nClass\tVOC Count\nPAPER\t1,793,406\tFALSE\nGLOVE\t4\tUNKNOWN',
+    list: 'PAPER\nN7_PLASTIC\nPA\t9\tUNKNOWN\nGLOVE\t7\tUNKNOWN'
+  };
+
+  // ---------- persistence ----------
+  const KEY = 'mapping-formatter-v2';
+  function save(){
+    S.inputs[S.mode] = input.value;
+    try{
+      localStorage.setItem(KEY, JSON.stringify({
+        mode:S.mode, fmt:S.fmt, sort:S.sort, manual:S.manual, inputs:S.inputs, dist:S.dist,
+        min:minEl.value, lastDetectedMin:S.lastDetectedMin,
+        varname:$('varname').value, trailing:$('trailing').checked,
+        single:$('single').checked, tight:$('tight').checked, dedupe:$('dedupe').checked
+      }));
+    }catch(e){}
+  }
+  function load(){
+    try{
+      const s = JSON.parse(localStorage.getItem(KEY) || 'null');
+      if(!s) return;
+      Object.assign(S, { mode:s.mode||'voc', fmt:s.fmt||'python', sort:s.sort||'none',
+        manual:s.manual||{}, inputs:s.inputs||{voc:'',list:''}, lastDetectedMin:s.lastDetectedMin ?? null, dist:s.dist||'after' });
+      if(s.min !== undefined) minEl.value = s.min;
+      $('varname').value = s.varname || '';
+      $('trailing').checked = !!s.trailing; $('single').checked = !!s.single;
+      $('tight').checked = !!s.tight; $('dedupe').checked = s.dedupe !== false;
+    }catch(e){}
+  }
+
+  // ---------- helpers ----------
+  const isNum = t => /^-?\d+(\.\d+)?%?$/.test(t);
+  const isCountTok = t => /^\d{1,3}(,\d{3})+$|^\d+$/.test(t);
+  const isClass = t => /^[A-Za-z][A-Za-z0-9_]*$/.test(t);
+  const unq = t => t.replace(/^["'`]+|["'`]+$/g,'').trim();
+  const esc = (s,q) => s.replace(/\\/g,'\\\\').split(q).join('\\'+q);
+  const html = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  const fmtNum = n => n.toLocaleString('en-US');
+
+  // ---------- VOC parsing ----------
+  function parseVOC(text){
+    const rows = []; const idx = new Map(); let min = null;
+    text.split(/\r?\n/).forEach(raw => {
+      const mm = raw.match(/min\s*voc\s*count\s*[=:]\s*([\d,]+)/i);
+      if(mm) min = parseInt(mm[1].replace(/,/g,''),10);
+      const l = raw.trim(); if(!l) return;
+      const toks = (raw.includes('\t') ? l.split(/\t/) : l.split(/\s+/)).map(t=>t.trim()).filter(Boolean);
+      if(toks.length < 2) return;
+      const cls = unq(toks[0]), cnt = toks[1];
+      if(!isClass(cls) || !isCountTok(cnt)) return;
+      const count = parseInt(cnt.replace(/,/g,''),10);
+      const h = toks[2] ? unq(toks[2]) : '';
+      const hint = (h && isClass(h) && !/^(TRUE|FALSE)$/i.test(h)) ? h : '';
+      if(idx.has(cls)){ const r = rows[idx.get(cls)]; r.count += count; if(hint) r.hint = hint; }
+      else { idx.set(cls, rows.length); rows.push({cls, count, hint}); }
+    });
+    return { rows, min };
+  }
+
+  // ---------- list parsing ----------
+  function parseListLine(raw){
+    let l = raw.trim();
+    if(!l || l === '{' || l === '}' || /^[A-Za-z_]\w*\s*=\s*\{$/.test(l)) return null;
+    l = l.replace(/,\s*$/,'').trim();
+    const m = l.match(/^["']([^"']+)["']\s*:\s*["']([^"']*)["']$/);
+    if(m) return { key:m[1].trim(), val:(m[2].trim() || m[1].trim()) };
+    const toks = l.split(/[\t,;|]+|\s+/).map(unq).filter(Boolean).filter(t => t !== ':' && t !== '=>' && t !== '->');
+    if(!toks.length) return null;
+    const rest = toks.slice(1).filter(t => !isNum(t));
+    return { key:toks[0], val: rest.length ? rest[rest.length-1] : toks[0] };
+  }
+
+  // ---------- VOC model ----------
+  let voc = { rows:[], kept:[], keptSet:new Set(), below:[] };
+  function minValue(){ const v = parseInt(minEl.value,10); return isNaN(v) ? 0 : v; }
+  function targetFor(r){
+    if(r.count >= minValue()) return r.cls;
+    if(Object.prototype.hasOwnProperty.call(S.manual, r.cls)){
+      const m = S.manual[r.cls];
+      return voc.keptSet.has(m) ? m : '';
+    }
+    return voc.keptSet.has(r.hint) ? r.hint : '';
+  }
+  function computeVOC(){
+    const p = parseVOC(input.value);
+    if(p.min !== null && p.min !== S.lastDetectedMin){ minEl.value = p.min; }
+    S.lastDetectedMin = p.min;
+    const min = minValue();
+    voc.rows = p.rows;
+    voc.kept = p.rows.filter(r => r.count >= min);
+    voc.below = p.rows.filter(r => r.count < min);
+    voc.keptSet = new Set(voc.kept.map(r => r.cls));
+  }
+
+  function renderTable(){
+    const wrap = $('table-wrap');
+    if(!voc.rows.length){
+      wrap.innerHTML = '<div class="empty">Paste a VOC distribution on the left. Rows need a class name and a count, like <code>PAPER&nbsp;&nbsp;1,793,406</code>.</div>';
+      return;
+    }
+    const min = minValue();
+    const opts = [...voc.kept].map(r=>r.cls).sort((a,b)=>a.localeCompare(b));
+    comboOpts = opts;
+    const total = voc.rows.reduce((s,r)=>s+r.count,0);
+    const pc = c => total ? (c/total*100).toFixed(4)+'%' : '';
+    let h = '<table><thead><tr><th>Class</th><th class="num">VOC count</th><th class="num">%</th><th>Maps to</th></tr></thead><tbody>';
+    voc.kept.forEach(r => {
+      h += `<tr><td class="cls">${html(r.cls)}</td><td class="num">${fmtNum(r.count)}</td><td class="num">${pc(r.count)}</td><td class="self">Same class</td></tr>`;
+    });
+    if(voc.below.length){
+      h += `<tr class="divider"><td colspan="4">Below ${fmtNum(min)}: choose a target for each of these ${voc.below.length}</td></tr>`;
+      voc.below.forEach(r => {
+        const t = targetFor(r);
+        h += `<tr class="${t?'':'need'}"><td class="cls">${html(r.cls)}</td><td class="num">${fmtNum(r.count)}</td><td class="num">${pc(r.count)}</td><td><input class="combo" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="combo-pop" data-cls="${html(r.cls)}" value="${html(t)}" placeholder="Type to search…" aria-label="Target for ${html(r.cls)}"></td></tr>`;
+      });
+    }
+    h += '</tbody></table>';
+    const st = wrap.scrollTop;
+    wrap.innerHTML = h;
+    wrap.scrollTop = st;
+    const hasUnknown = voc.keptSet.has('UNKNOWN');
+    $('fill-unknown').disabled = !hasUnknown || !voc.below.length;
+    $('fill-unknown').title = hasUnknown ? 'Map every class without a target to UNKNOWN' : 'UNKNOWN is not at or above the minimum count';
+    $('suggest').disabled = !voc.below.length || !voc.kept.length;
+  }
+
+  function suggestFor(cls){
+    let best = null, bestLen = 0, bestCount = -1;
+    voc.kept.forEach(k => {
+      let i = 0; while(i < cls.length && i < k.cls.length && cls[i] === k.cls[i]) i++;
+      // require at least the first segment (up to first underscore) to match
+      const seg = cls.split('_')[0];
+      if(i < seg.length) return;
+      if(i > bestLen || (i === bestLen && k.count > bestCount)){ best = k.cls; bestLen = i; bestCount = k.count; }
+    });
+    return best;
+  }
+
+  // ---------- output ----------
+  let plainText = '';
+  let comboOpts = [];
+  function buildOutput(entries, flagged){
+    const json = S.fmt === 'json';
+    const q = (!json && $('single').checked) ? "'" : '"';
+    const sep = $('tight').checked ? ': ' : ' : ';
+    const wrap = S.fmt !== 'lines';
+    const indent = wrap ? '    ' : '';
+    const trailing = !json && $('trailing').checked;
+    const n = entries.length;
+    const T = [], H = [];
+    if(wrap){
+      const vn = $('varname').value.trim();
+      const open = (S.fmt === 'python' && vn) ? vn + ' = {' : '{';
+      T.push(open); H.push('<span class="p">'+html(open)+'</span>');
+    }
+    entries.forEach((e,i) => {
+      const comma = (i < n-1 || trailing) ? ',' : '';
+      const k = q+esc(e.key,q)+q, v = q+esc(e.val,q)+q;
+      T.push(indent + k + sep + v + comma);
+      H.push('<span'+(flagged.has(e.key)?' class="flag"':'')+'>'+indent+html(k)+'<span class="p">'+html(sep)+'</span><span class="v">'+html(v)+'</span><span class="p">'+comma+'</span></span>');
+    });
+    if(wrap){ T.push('}'); H.push('<span class="p">}</span>'); }
+    if(!n){
+      plainText = '';
+      output.innerHTML = '<span class="p">The mapping will appear here.</span>';
+    } else {
+      plainText = T.join('\n');
+      output.innerHTML = H.join('\n');
+    }
+  }
+  function sortEntries(entries){
+    if(S.sort === 'key') entries.sort((a,b)=>a.key.localeCompare(b.key));
+    if(S.sort === 'value') entries.sort((a,b)=>a.val.localeCompare(b.val) || a.key.localeCompare(b.key));
+    return entries;
+  }
+  const tag = (t, w) => `<span class="tag${w?' warn':''}">${t}</span>`;
+
+  function renderVOCOutput(){
+    const entries = voc.rows.map(r => ({ key:r.cls, val:targetFor(r) }));
+    const unmapped = new Set(entries.filter(e => !e.val).map(e => e.key));
+    buildOutput(sortEntries(entries), unmapped);
+    const tags = [];
+    if(voc.rows.length){
+      tags.push(tag(`${voc.rows.length} classes`));
+      tags.push(tag(`${voc.kept.length} kept as is`));
+      tags.push(tag(`${voc.below.length - unmapped.size} of ${voc.below.length} below the minimum mapped`));
+      if(unmapped.size) tags.push(tag(`${unmapped.size} still need a target`, true));
+    }
+    status.innerHTML = tags.join(''); status.style.display = tags.length ? 'flex' : 'none';
+  }
+
+  function renderListOutput(){
+    let entries = input.value.split(/\r?\n/).map(parseListLine).filter(Boolean);
+    const seen = new Map(); let dup = 0; const conflict = new Set();
+    entries.forEach(e => { if(seen.has(e.key)){ dup++; if(seen.get(e.key) !== e.val) conflict.add(e.key); } seen.set(e.key, e.val); });
+    if($('dedupe').checked){
+      const order = [], map = new Map();
+      entries.forEach(e => { if(!map.has(e.key)) order.push(e.key); map.set(e.key, e.val); });
+      entries = order.map(k => ({ key:k, val:map.get(k) }));
+    }
+    buildOutput(sortEntries(entries), conflict);
+    const n = entries.length, renamed = entries.filter(e => e.key !== e.val).length;
+    const tags = [];
+    if(n){
+      tags.push(tag(`${n} ${n===1?'entry':'entries'}`));
+      tags.push(tag(`${n-renamed} map to themselves`));
+      tags.push(tag(`${renamed} renamed`));
+      if(dup) tags.push(tag(`${dup} duplicate ${dup===1?'key':'keys'}${$('dedupe').checked?' removed':''}`, true));
+      if(conflict.size) tags.push(tag(`${conflict.size} with conflicting values`, true));
+    }
+    status.innerHTML = tags.join(''); status.style.display = tags.length ? 'flex' : 'none';
+  }
+
+  // ---------- distribution ----------
+  let distText = '';
+  function renderDist(){
+    document.querySelectorAll('[data-dist]').forEach(b => b.setAttribute('aria-pressed', b.dataset.dist === S.dist));
+    const wrap = $('dist-wrap');
+    const total = voc.rows.reduce((s,r)=>s+r.count,0);
+    if(!voc.rows.length || !total){
+      wrap.innerHTML = '<div class="empty">The class distribution will appear here once you paste VOC counts.</div>';
+      distText = ''; $('dist-note').textContent = ''; return;
+    }
+    let list;
+    if(S.dist === 'before'){
+      list = voc.rows.map(r => ({ cls:r.cls, count:r.count, incl:[], unmapped:false }));
+    } else {
+      const agg = new Map();
+      voc.rows.forEach(r => {
+        const t = targetFor(r), key = t || r.cls;
+        if(!agg.has(key)) agg.set(key, { cls:key, count:0, incl:[], unmapped:false });
+        const a = agg.get(key);
+        a.count += r.count;
+        if(!t) a.unmapped = true; else if(r.cls !== t) a.incl.push(r.cls);
+      });
+      list = [...agg.values()];
+    }
+    list.sort((a,b) => b.count - a.count);
+    const pc = c => (c/total*100).toFixed(4) + '%';
+    const join = a => a.length === 1 ? a[0] : a.slice(0,-1).join(', ') + ' & ' + a[a.length-1];
+    let h = '<table><thead><tr><th>#</th><th>Klass</th><th class="num">VOC count</th><th class="num">Percentage</th></tr></thead><tbody>';
+    const T = ['#\tKlass\tVOC Count\tPercentage'];
+    list.forEach((x,i) => {
+      const inc = x.incl.length ? join(x.incl) : '';
+      h += `<tr><td class="rank">${i+1}</td><td class="cls">${html(x.cls)}${inc?`<span class="incl">included ${html(inc)}</span>`:''}${x.unmapped?'<span class="unm">not mapped yet</span>':''}</td><td class="num">${fmtNum(x.count)}</td><td class="num">${pc(x.count)}</td></tr>`;
+      T.push(`${i+1}\t${x.cls}${inc?` (included ${inc})`:''}\t${fmtNum(x.count)}\t${pc(x.count)}`);
+    });
+    h += `</tbody><tfoot><tr><td></td><td>TOTAL</td><td class="num">${fmtNum(total)}</td><td class="num">100.0000%</td></tr></tfoot></table>`;
+    T.push(`\tTOTAL\t${fmtNum(total)}\t100.0000%`);
+    const st = wrap.scrollTop; wrap.innerHTML = h; wrap.scrollTop = st;
+    distText = T.join('\n');
+    $('dist-note').textContent = S.dist === 'after' ? `${list.length} classes after mapping` : `${list.length} classes as pasted`;
+  }
+  async function copyText(text, btn, label){
+    if(!text) return; let ok = false;
+    try{ await navigator.clipboard.writeText(text); ok = true; }catch(e){
+      try{ const t = document.createElement('textarea'); t.value = text; t.style.position='fixed'; t.style.opacity='0'; document.body.appendChild(t); t.select(); ok = document.execCommand('copy'); t.remove(); }catch(e2){}
+    }
+    btn.textContent = ok ? 'Copied' : 'Copy failed';
+    setTimeout(() => btn.textContent = label, 1600);
+  }
+
+  function syncControls(){
+    document.body.className = S.mode;
+    document.querySelectorAll('[data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === S.mode));
+    document.querySelectorAll('[data-fmt]').forEach(b => b.setAttribute('aria-pressed', b.dataset.fmt === S.fmt));
+    document.querySelectorAll('[data-sort]').forEach(b => b.setAttribute('aria-pressed', b.dataset.sort === S.sort));
+    const json = S.fmt === 'json';
+    $('o-var').classList.toggle('disabled', S.fmt !== 'python'); $('varname').disabled = S.fmt !== 'python';
+    $('o-trail').classList.toggle('disabled', json); $('trailing').disabled = json;
+    $('o-quote').classList.toggle('disabled', json); $('single').disabled = json;
+    $('o-dedupe').style.display = S.mode === 'list' ? '' : 'none';
+    $('lede').textContent = S.mode === 'voc'
+      ? 'Paste a VOC distribution, set the minimum count, and choose a target for each class below it.'
+      : 'Paste class names or a mapping table. Each line becomes a "KEY" : "VALUE" entry.';
+    input.placeholder = PLACEHOLDER[S.mode];
+  }
+
+  function render(full = true){
+    syncControls();
+    if(S.mode === 'voc'){ computeVOC(); if(full) renderTable(); renderVOCOutput(); renderDist(); }
+    else renderListOutput();
+    save();
+  }
+
+  // ---------- events ----------
+  input.addEventListener('input', () => render());
+  minEl.addEventListener('input', () => render());
+  ['varname','trailing','single','tight','dedupe'].forEach(id => $(id).addEventListener('input', () => render(false)));
+  document.querySelectorAll('[data-fmt]').forEach(b => b.addEventListener('click', () => { S.fmt = b.dataset.fmt; render(false); }));
+  document.querySelectorAll('[data-sort]').forEach(b => b.addEventListener('click', () => { S.sort = b.dataset.sort; render(false); }));
+  document.querySelectorAll('[data-mode]').forEach(b => b.addEventListener('click', () => {
+    if(S.mode === b.dataset.mode) return;
+    S.inputs[S.mode] = input.value;
+    S.mode = b.dataset.mode;
+    input.value = S.inputs[S.mode] || '';
+    render();
+  }));
+
+  // ---------- searchable class picker ----------
+  const pop = document.createElement('div');
+  pop.className = 'pop'; pop.id = 'combo-pop'; pop.setAttribute('role','listbox');
+  document.body.appendChild(pop);
+  let cur = null, items = [], active = -1, query = '';
+
+  function filterOpts(q){
+    q = q.trim().toUpperCase();
+    if(!q) return comboOpts.slice();
+    const starts = [], has = [];
+    comboOpts.forEach(c => { const u = c.toUpperCase(); if(u.startsWith(q)) starts.push(c); else if(u.includes(q)) has.push(c); });
+    return starts.concat(has);
+  }
+  function hl(c, q){
+    q = q.trim(); if(!q) return html(c);
+    const i = c.toUpperCase().indexOf(q.toUpperCase()); if(i < 0) return html(c);
+    return html(c.slice(0,i)) + '<mark>' + html(c.slice(i,i+q.length)) + '</mark>' + html(c.slice(i+q.length));
+  }
+  function place(){
+    if(!cur || pop.style.display !== 'block') return;
+    const r = cur.getBoundingClientRect();
+    pop.style.left = r.left + 'px';
+    pop.style.width = Math.max(r.width, 220) + 'px';
+    const below = window.innerHeight - r.bottom;
+    if(below < 220 && r.top > below){ pop.style.top = 'auto'; pop.style.bottom = (window.innerHeight - r.top + 4) + 'px'; }
+    else { pop.style.bottom = 'auto'; pop.style.top = (r.bottom + 4) + 'px'; }
+  }
+  function drawPop(){
+    if(!items.length){ pop.innerHTML = '<div class="none">No kept class matches “' + html(query.trim()) + '”</div>'; return; }
+    pop.innerHTML = items.map((c,i) => `<div role="option" data-i="${i}" class="${i===active?'active':''}" aria-selected="${i===active}">${hl(c, query)}</div>`).join('');
+    const a = pop.querySelector('.active'); if(a) a.scrollIntoView({block:'nearest'});
+  }
+  function openPop(q, keepCurrent){
+    query = q; items = filterOpts(q);
+    const at = keepCurrent ? items.indexOf(cur.value) : -1;
+    active = at >= 0 ? at : (items.length ? 0 : -1);
+    pop.style.display = 'block'; cur.setAttribute('aria-expanded','true');
+    drawPop(); place();
+  }
+  function closePop(){ pop.style.display = 'none'; if(cur) cur.setAttribute('aria-expanded','false'); }
+  function commit(inp, value){
+    const cls = inp.dataset.cls, v = value.trim().toUpperCase();
+    const exact = comboOpts.find(c => c.toUpperCase() === v);
+    if(!v) S.manual[cls] = '';
+    else if(exact) S.manual[cls] = exact;
+    else { const m = filterOpts(v); if(m.length === 1) S.manual[cls] = m[0]; }
+    const r = voc.below.find(x => x.cls === cls);
+    inp.value = r ? targetFor(r) : '';
+    inp.closest('tr').classList.toggle('need', !inp.value);
+    render(false);
+  }
+  function focusNext(inp){
+    const all = [...document.querySelectorAll('.combo')];
+    const next = all[all.indexOf(inp) + 1];
+    if(next) next.focus(); else { closePop(); inp.blur(); }
+  }
+
+  const tw = $('table-wrap');
+  tw.addEventListener('focusin', e => {
+    const inp = e.target.closest('.combo'); if(!inp) return;
+    cur = inp; inp.select(); openPop('', true);
+  });
+  tw.addEventListener('input', e => {
+    const inp = e.target.closest('.combo'); if(!inp) return;
+    cur = inp; openPop(inp.value, false);
+  });
+  tw.addEventListener('keydown', e => {
+    const inp = e.target.closest('.combo'); if(!inp) return;
+    if(pop.style.display !== 'block' && (e.key === 'ArrowDown' || e.key === 'ArrowUp')){ openPop('', true); e.preventDefault(); return; }
+    if(e.key === 'ArrowDown'){ if(items.length){ active = (active + 1) % items.length; drawPop(); } e.preventDefault(); }
+    else if(e.key === 'ArrowUp'){ if(items.length){ active = (active - 1 + items.length) % items.length; drawPop(); } e.preventDefault(); }
+    else if(e.key === 'Enter'){
+      e.preventDefault();
+      if(active >= 0 && items[active]) commit(inp, items[active]); else commit(inp, inp.value);
+      focusNext(inp);
+    }
+    else if(e.key === 'Escape'){
+      const r = voc.below.find(x => x.cls === inp.dataset.cls);
+      inp.value = r ? targetFor(r) : ''; closePop(); inp.select();
+    }
+  });
+  tw.addEventListener('focusout', e => {
+    const inp = e.target.closest('.combo'); if(!inp) return;
+    commit(inp, inp.value);
+    if(cur === inp) closePop();
+  });
+  pop.addEventListener('mousedown', e => {
+    e.preventDefault();
+    const o = e.target.closest('[data-i]'); if(!o || !cur) return;
+    commit(cur, items[+o.dataset.i]);
+    closePop(); cur.blur();
+  });
+  tw.addEventListener('scroll', place);
+  window.addEventListener('resize', place);
+  window.addEventListener('scroll', place, true);
+  $('suggest').addEventListener('click', () => {
+    voc.below.forEach(r => { if(!targetFor(r)){ const s = suggestFor(r.cls); if(s) S.manual[r.cls] = s; } });
+    render();
+  });
+  $('fill-unknown').addEventListener('click', () => {
+    voc.below.forEach(r => { if(!targetFor(r)) S.manual[r.cls] = 'UNKNOWN'; });
+    render();
+  });
+  document.querySelectorAll('[data-dist]').forEach(b => b.addEventListener('click', () => { S.dist = b.dataset.dist; render(false); }));
+  $('copy-dist').addEventListener('click', e => copyText(distText, e.currentTarget, 'Copy table'));
+  $('reset-map').addEventListener('click', () => { S.manual = {}; render(); });
+
+  $('example').addEventListener('click', () => { S.lastDetectedMin = null; input.value = EXAMPLES[S.mode]; render(); input.focus(); });
+  $('clear').addEventListener('click', () => { input.value = ''; render(); input.focus(); });
+
+  $('copy').addEventListener('click', async () => {
+    const btn = $('copy'); if(!plainText) return;
+    let ok = false;
+    try{ await navigator.clipboard.writeText(plainText); ok = true; }catch(e){
+      try{
+        const t = document.createElement('textarea'); t.value = plainText;
+        t.style.position='fixed'; t.style.opacity='0'; document.body.appendChild(t);
+        t.select(); ok = document.execCommand('copy'); t.remove();
+      }catch(e2){}
+    }
+    btn.textContent = ok ? 'Copied' : 'Select and copy manually';
+    setTimeout(() => btn.textContent = 'Copy', 1600);
+  });
+
+  load();
+  input.value = S.inputs[S.mode] || '';
+  render();
+})();
+</script>
+</body>
+</html>
